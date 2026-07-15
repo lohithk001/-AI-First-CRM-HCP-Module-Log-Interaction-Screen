@@ -1,200 +1,134 @@
-# AI-First Medical CRM — HCP Module Dashboard
+# AI-First CRM HCP Module — Log Interaction Screen
 
-An enterprise-grade, AI-first Customer Relationship Management (CRM) dashboard designed for life science sales representatives. This application features a dual-pathway logging interface: a **manual structured entry form** and a **conversational AI agent powered by LangGraph** that executes database operations, triggers compliance audits, and updates logs dynamically.
+A polished, assessment-grade AI-first CRM module built for Healthcare Professional (HCP) interaction logging. This project combines:
 
-```
-hcp-crm/
-├── backend/       FastAPI Web Server + LangGraph Agent Node + PostgreSQL (Neon)
-└── frontend/      React (Vite) + Redux Toolkit + Responsive Glassmorphic Layout
-```
+- **Frontend**: React + Vite + Redux Toolkit
+- **Backend**: Python + FastAPI
+- **AI Agent Framework**: LangGraph
+- **LLMs**: Groq `gemma2-9b-it` with optional `llama-3.3-70b-versatile` fallback
+- **Database**: PostgreSQL (Neon-compatible) via SQLAlchemy
+- **Font**: Google Inter style
 
----
+This repository demonstrates the required dual entry experience:
 
-## 🏗️ System Architecture
-
-The application is structured to ensure that business logic is completely unified between the structured UI form and the conversational agent interface.
-
-### 1. Request Lifecycles & Data Flow
-
-```mermaid
-graph TD
-    A[Sales Rep Client] -->|Conversational Chat| B(FastAPI Chat Router)
-    A -->|Structured Form UI| C(FastAPI Interactions Router)
-    
-    B -->|State Session ID| D[LangGraph Agent Node]
-    D -->|Executes LLM Decision| E{Tool Bound?}
-    E -->|Yes| F[agent_tools.py]
-    E -->|No| G[Return Markdown Text Response]
-    
-    F -->|CRUD & SQL Queries| H[(PostgreSQL Database)]
-    C -->|CRUD & SQL Queries| H
-    
-    H -->|Refreshes List| A
-```
-
-### 2. LangGraph State Machine Loop
-
-The conversational agent is implemented as a cyclical state graph using `langgraph`.
-
-```mermaid
-stateDiagram-v2
-    [*] --> START
-    START --> AgentNode : Bind LLM + Tools
-    AgentNode --> DecideAction : LLM Evaluation
-    DecideAction --> ToolExecutionNode : Tool Call Required
-    DecideAction --> END : Return plain text reply
-    ToolExecutionNode --> AgentNode : Return tool outcome as ToolMessage
-    END --> [*]
-```
+1. A **structured form** for manual HCP interaction logging.
+2. A **conversational chat interface** where reps can speak naturally and the AI agent maps text into structured CRM operations.
 
 ---
 
-## 🛠️ The 7 Agentic Tools (API Contracts)
+## 🧠 Project Overview
 
-The conversational agent has access to 7 custom tools. Each tool returns structured text or JSON to the LLM to guide its response.
+The core objective is to create a modern HCP Log Interaction Screen that supports both:
+
+- **Direct CRM entry** for field representatives
+- **AI-assisted interaction logging** via a LangGraph-driven agent
+
+The system is built as a true AI-first UX with tool-based action handling, so any meaningful chat input can trigger database updates, edits, follow-ups, sentiment capture, or compliance review.
+
+---
+
+## 🚀 Architecture Summary
+
+### Frontend
+
+- `frontend/src/components/LogInteractionScreen.jsx` — main workspace and responsive layout
+- `frontend/src/components/ChatPanel.jsx` — conversational chat UI with embedded AI extracted data display
+- `frontend/src/features/chat/chatSlice.js` — chat state and tool output storage
+- `frontend/src/features/interactions/interactionsSlice.js` — interaction list CRUD state
+- `frontend/src/components/InteractionForm.jsx` — structured form logging
+
+### Backend
+
+- `backend/app/main.py` — FastAPI entrypoint
+- `backend/app/routers/chat.py` — chat endpoint and session management
+- `backend/app/routers/interactions.py` — CRUD for interactions
+- `backend/app/agent/graph.py` — LangGraph agent graph with tool binding
+- `backend/app/agent/tools.py` — sales and HCP CRM tools exposed to the agent
+- `backend/app/models.py` — SQLAlchemy ORM models
+- `backend/app/schemas.py` — Pydantic request/response schemas
+
+### Data Flow
+
+- Chat prompt -> `POST /chat` -> LangGraph agent -> tool decision -> tool execution -> return structured reply
+- Form submit -> `POST /interactions` -> database save
+- Interaction edits update existing records instead of creating duplicates
+
+---
+
+## 🛠️ LangGraph Agent Role
+
+The LangGraph agent is the orchestration layer between the raw chat input and backend CRM operations.
+
+It is responsible for:
+
+- interpreting HCP interaction intent
+- selecting the correct tool for the task
+- injecting structured tool output back into the conversation
+- preserving session context across chat turns
+- ensuring edits update existing records instead of creating duplicates
+
+### Key agent responsibilities
+
+- differentiate between **new log**, **edit**, **follow-up**, **insight generation**, and **compliance queries**
+- bind the LLM to the tool set and run the tool execution loop
+- return a human-friendly assistant response once tool actions complete
+
+---
+
+## 🔧 LangGraph Sales Tools
+
+The agent exposes at least five sales-focused tools. Two mandatory tools are included, plus additional CRM capabilities.
 
 ### 1. `log_interaction`
-* **Purpose**: Converts natural language logs into structured database records.
-* **Arguments**:
-  * `hcp_name`: `str` (Doctor's name)
-  * `raw_note`: `str` (Meeting summary transcript)
-  * `channel`: `str` (Optional: *in_person_visit*, *phone_call*, etc.)
-* **Return Contract**:
-  ```json
-  {
-    "hcp_name": "Dr. Sharma",
-    "product": "Diabetes Drug",
-    "sentiment": "Interested",
-    "concern": "Cost",
-    "follow_up": true
-  }
-  ```
+- Converts free-text conversation into a structured HCP interaction record
+- Captures: HCP name, channel, summary, products, sentiment, concerns, samples, follow-up
 
 ### 2. `edit_interaction`
-* **Purpose**: Fetches a logged interaction record, applies a JSON diff, and saves it.
-* **Arguments**:
-  * `interaction_id`: `Union[int, str]`
-  * `updates_json`: `str` (e.g. `{"sentiment": "very positive"}`)
-* **Features**: Triggers a **Name-Sync Handler** that automatically replaces doctor name mentions in `raw_notes` and `summary` if `hcp_name` changes.
+- Updates an existing interaction record when the user wants to revise details
+- Used for edit/update/revert intent instead of creating duplicate logs
 
 ### 3. `search_hcp`
-* **Purpose**: Queries the database to retrieve profile details for a doctor.
-* **Arguments**:
-  * `name`: `str`
-* **Return Contract**:
-  ```
-  HCP Details for Dr. Watson:
-  • Specialty: Cardiology
-  • Institution: St. Jude Hospital
-  • Email: watson@stjude.org
-  • Phone: +1-555-0199
-  ```
+- Finds HCP profile data from the CRM
+- Supports discovery of institution, specialty, email, and prior engagement notes
 
 ### 4. `generate_insights`
-* **Purpose**: Aggregates interaction history for an HCP and uses the LLM to synthesize preferences and concerns.
-* **Arguments**:
-  * `hcp_name`: `str`
-* **Example Output**: `"Dr. Rao prefers cardiac drugs and is price-sensitive."`
+- Synthesizes previous HCP interactions into actionable sales guidance
+- Example: *"Dr. Rao prefers cardiology efficacy data and is price-sensitive."*
 
 ### 5. `schedule_followup`
-* **Purpose**: Creates a task reminder in the database.
-* **Arguments**:
-  * `hcp_id`: `Union[int, str]` (ID or Name)
-  * `date`: `str` (ISO format: `YYYY-MM-DD`)
-  * `description`: `str`
+- Creates a follow-up task tied to a logged interaction
+- Supports date, description, and reminder generation
 
-### 6. `sentiment_analysis` (Bonus Tool)
-* **Purpose**: Audits call notes, classifies the doctor's sentiment, and updates the database record.
-* **Arguments**:
-  * `interaction_id`: `Union[int, str]`
-* **Workflow**: Automatically invoked by the agent immediately after `log_interaction` completes.
+### 6. `sentiment_analysis` (bonus)
+- Reviews notes and assigns a sentiment label to the interaction
+- Ideal for rapid rep coaching and compliance filtering
 
-### 7. `delete_interaction`
-* **Purpose**: Completely deletes a logged interaction.
-* **Arguments**:
-  * `interaction_id`: `Union[int, str]`
-* **Safety**: Automatically cascades and deletes dependent follow-ups and compliance flags first to prevent database crashes.
+### 7. `delete_interaction` (bonus)
+- Removes an interaction safely while preserving referential integrity
+- Clears any follow-up or compliance records first
 
 ---
 
-## 🗄️ Database Schema & Models
+## 📦 Setup Instructions
 
-The system runs on **PostgreSQL (Neon)**. The schema models relationship links as follows:
+### Prerequisites
 
-```mermaid
-erDiagram
-    HCP ||--o{ INTERACTION : receives
-    INTERACTION ||--o{ FOLLOW_UP : schedules
-    INTERACTION ||--o{ COMPLIANCE_FLAG : audits
-    
-    HCP {
-        int id PK
-        string name
-        string specialty
-        string institution
-        string email
-        string phone
-    }
-    
-    INTERACTION {
-        int id PK
-        int hcp_id FK
-        string rep_id
-        string channel
-        datetime interaction_date
-        text raw_notes
-        json products_discussed
-        json topics_discussed
-        json samples_distributed
-        string sentiment
-        string concern
-        text summary
-        boolean follow_up_required
-        boolean compliance_flag
-        text compliance_notes
-    }
-    
-    FOLLOW_UP {
-        int id PK
-        int interaction_id FK
-        datetime due_date
-        text description
-        boolean completed
-    }
-    
-    COMPLIANCE_FLAG {
-        int id PK
-        int interaction_id FK
-        string flag_type
-        text description
-        string severity
-        datetime flagged_at
-    }
+- Node.js 18+
+- Python 3.10+
+- Groq API key for `gemma2-9b-it`
+- PostgreSQL-compatible database (Neon recommended)
+
+### Backend Setup
+
+```bash
+cd backend
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
 ```
 
----
+Create `backend/.env` with:
 
-## 🎨 Layout & Aesthetic Design
-
-The frontend is styled using **Vanilla CSS** following a premium, glassmorphic layout system.
-
-### Balanced 3-Column Dashboard Layout
-The user interface is split into three symmetrical vertical panels to maximize viewport space and prevent awkward empty spaces:
-1. **Column 1 (Manual Entry)**: Scrollable `InteractionForm` (~720px max height).
-2. **Column 2 (AI Conversation)**: Stacked `ChatPanel` (480px) and receipt-style `AgentLedger` (250px).
-3. **Column 3 (Context & History)**: Stacked `HistoryPanel` (HCP search) and a scrollable `Recent Interactions Feed` (440px) displaying ticket cards.
-
-### Visual Design Tokens
-- **Typography**: Modern typography utilizing Google Fonts' **Inter** (default) and **IBM Plex Mono** (system records/receipts).
-- **Glassmorphism**: Soft background gradients, `backdrop-filter` blurs, and transparent outline borders.
-- **Micro-Animations**: Keyframe slide-ins for ledger logs, forms, inputs, and selected outline states.
-
----
-
-## ⚙️ Environment Configuration
-
-### Backend (`backend/.env`)
-Create a `.env` file in the `backend/` directory:
 ```env
 DATABASE_URL=postgresql+psycopg://username:password@hostname/dbname?sslmode=require
 GROQ_API_KEY=gsk_...
@@ -203,51 +137,107 @@ FALLBACK_MODEL=llama-3.3-70b-versatile
 FRONTEND_ORIGIN=http://localhost:5173
 ```
 
-### Frontend (`frontend/.env`)
-Create a `.env` file in the `frontend/` directory:
+Start the backend:
+
+```bash
+uvicorn app.main:app --reload --port 8000
+```
+
+### Frontend Setup
+
+```bash
+cd frontend
+npm install
+```
+
+Create `frontend/.env` with:
+
 ```env
 VITE_API_URL=http://localhost:8000
 ```
 
----
+Start the frontend:
 
-## 🚀 Setup & Installation Guide
-
-### Prerequisites
-- Python 3.10+
-- Node.js 18+
-- Active Groq API Key
-
-### 1. Launch Backend (FastAPI + LangGraph)
 ```bash
-cd backend
-python -m venv venv
-# Windows:
-venv\Scripts\activate
-# Unix/macOS:
-source venv/bin/activate
-
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-
-### 2. Launch Frontend (React + Vite)
-```bash
-cd frontend
-npm install
 npm run dev
 ```
-Open `http://localhost:5173` to access the dashboard.
+
+Open `http://localhost:5173`
 
 ---
 
-## 🧪 Verification & Testing Scenarios
+## 🧪 How to Validate the Assessment
 
-Use the following scenarios to test the end-to-end functionality of the system:
+### 1. Structured Form Logging
+- Open the Log Interaction screen.
+- Complete the fields for HCP name, channel, notes, and save.
+- Confirm the interaction appears in the recent interactions feed.
 
-### 1. Conversational Logging & Sentiment Analysis
-- **User Prompt**: *"Just met with Dr. Sharma. We discussed the new Diabetes Drug. He was interested but concerned about the cost."*
-- **Outcome**: The agent will run `LOG INTERACTION` (returning the structured JSON output) followed immediately by `SENTIMENT ANALYSIS`. A new interaction card will appear in the feed.
+### 2. Conversational Chat Logging
+- Send a chat message like:
+  > "Met Dr. Patel, discussed the new oncology regimen, asked about dosing, asked for 2 sample kits, and wants a follow-up in two weeks."
+- Verify the AI agent logs the interaction and returns a summarized response.
+
+### 3. Edit Interaction Flow
+- Trigger an edit intent via chat or the edit form.
+- Confirm the system updates the existing interaction record instead of creating a new one.
+
+### 4. LangGraph Tool Execution
+- Validate the agent enters the tool loop in the backend.
+- Confirm tool actions such as `log_interaction`, `edit_interaction`, `search_hcp`, `generate_insights`, and `schedule_followup` are executed.
+
+### 5. Responsive UI / Viewport Behavior
+- Resize the browser window.
+- Confirm the `LogInteractionScreen` layout remains usable and fits within the viewport.
+
+---
+
+## 📁 Project Structure
+
+```text
+hcp-crm/
+├── backend/
+│   ├── app/
+│   │   ├── agent/
+│   │   │   ├── graph.py
+│   │   │   ├── tools.py
+│   │   ├── routers/
+│   │   ├── models.py
+│   │   ├── schemas.py
+│   │   ├── main.py
+│   ├── requirements.txt
+│   └── README.md
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── features/
+│   │   ├── api/
+│   ├── package.json
+│   └── vite.config.js
+└── README.md
+```
+
+---
+
+## 📌 Submission Notes
+
+- This repository contains both frontend and backend code in the same GitHub repository.
+- The root `README.md` explains the architecture, setup, LangGraph tools, and validation steps.
+- Use the Google Form below to submit the repository link:
+
+[https://forms.gle/XdvLNBJkbdVDGADM8](https://forms.gle/XdvLNBJkbdVDGADM8)
+
+---
+
+## 🎯 What This Project Demonstrates
+
+- AI-first HCP interaction logging using LangGraph and Groq
+- Full frontend/backend integration with React, Redux, FastAPI, and PostgreSQL
+- Structured form and conversational chat workflows
+- Tool-based agent design for sales operations
+- Responsive and practical CRM developer experience
+
+If you want, I can also add a short `backend/README.md` and `frontend/README.md` to make submission even more polished.
 
 ### 2. Conversational Deletions
 - **User Prompt**: *"Actually, delete interaction #12."*

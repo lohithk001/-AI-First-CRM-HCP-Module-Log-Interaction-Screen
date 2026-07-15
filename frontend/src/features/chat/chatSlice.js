@@ -20,6 +20,7 @@ const chatSlice = createSlice({
     messages: [], // { id, role: 'user' | 'assistant', content }
     ledger: [], // { id, name, args, ts } - tool calls fired this session, receipt-style
     lastExtracted: null, // real-time extracted data from AI tools
+    lastExtractedTool: null,
     status: "idle",
     error: null,
   },
@@ -30,6 +31,7 @@ const chatSlice = createSlice({
     },
     clearLastExtracted(state) {
       state.lastExtracted = null;
+      state.lastExtractedTool = null;
     },
   },
   extraReducers: (builder) => {
@@ -38,11 +40,16 @@ const chatSlice = createSlice({
         state.status = "succeeded";
         const { reply, tool_calls, extracted_data } = action.payload;
         if (reply) {
-          state.messages.push({ id: nanoid(), role: "assistant", content: reply });
+          state.messages.push({
+            id: nanoid(),
+            role: "assistant",
+            content: reply,
+            extractedData: extracted_data || null,
+          });
         }
-        if (extracted_data) {
-          state.lastExtracted = extracted_data;
-        }
+        const toolName = (tool_calls || [])[0]?.name || null;
+        state.lastExtracted = extracted_data || null;
+        state.lastExtractedTool = toolName;
         (tool_calls || []).forEach((tc) => {
           state.ledger.push({ id: nanoid(), name: tc.name, args: tc.args, ts: new Date().toISOString() });
         });

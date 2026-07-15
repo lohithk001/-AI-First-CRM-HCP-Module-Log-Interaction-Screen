@@ -59,6 +59,33 @@ export default function ChatPanel() {
     }
   };
 
+  const renderChannelLabel = (channel) => {
+    return {
+      in_person_visit: "In-Person Visit",
+      phone_call: "Phone Call",
+      email: "Email",
+    }[channel] || "Visit";
+  };
+
+  const renderExtractedDataBlock = (extracted) => {
+    if (!extracted) return null;
+
+    const products = Array.isArray(extracted.products_discussed)
+      ? extracted.products_discussed
+      : extracted.product ? [extracted.product] : [];
+
+    return (
+      <div className="chat-extracted-block">
+        <div className="chat-extracted-header">Extracted interaction data</div>
+        <div className="chat-extracted-row"><span>HCP:</span> {extracted.hcp_name || "Unknown"}</div>
+        <div className="chat-extracted-row"><span>Type:</span> {renderChannelLabel(extracted.channel)}</div>
+        <div className="chat-extracted-row"><span>Sentiment:</span> {extracted.sentiment || "Neutral"}</div>
+        <div className="chat-extracted-row"><span>Products:</span> {products.length ? products.join(", ") : "None"}</div>
+        <div className="chat-extracted-row chat-extracted-row--notes"><span>Notes:</span> {extracted.summary || extracted.raw_notes || "No notes yet."}</div>
+      </div>
+    );
+  };
+
   // Helper to classify tone of assistant replies
   const getAssistantStatus = (content) => {
     const c = content.toLowerCase();
@@ -129,7 +156,7 @@ export default function ChatPanel() {
                 <div className="bubble-body">
                   {renderMessageContent(m.content)}
                 </div>
-                
+                {m.extractedData && renderExtractedDataBlock(m.extractedData)}
                 <div className="chat-bubble-footer-meta">
                   <span className="bubble-time">{timeStr}</span>
                   {isUser && <span className="bubble-status-checks">✓✓</span>}

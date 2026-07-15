@@ -2,8 +2,8 @@
 .app-shell-fullscreen {
   display: flex;
   width: 100vw;
-  height: 100vh;
-  overflow: hidden;
+  min-height: 100vh;
+  overflow: auto;
   background: var(--bg-gradient);
   font-family: var(--font-body);
   color: var(--ink);

@@ -90,7 +90,12 @@ def _keyword_intent(message: str) -> str | None:
         return None
 
     lower = message.lower()
-    if any(word in lower for word in ["change", "update", "edit", "rename"]) and any(field in lower for field in ["name", "sentiment", "concern", "topic", "product", "notes", "follow-up", "followup", "interaction", "contact", "doctor"]):
+    if any(word in lower for word in ["change", "update", "edit", "rename", "wrong", "actually", "not this name", "different name", "revert", "rollback", "undo", "turn back", "it back", "put back", "add note", "append note", "add notes", "add a note", "add note that", "correct", "correction"]):
+        if any(field in lower for field in ["name", "sentiment", "concern", "topic", "product", "notes", "follow-up", "followup", "interaction", "contact", "doctor", "log", "record", "sample", "samples", "details", "note", "notes"]):
+            return "edit_interaction"
+        if "not this name" in lower or "wrong name" in lower or "different name" in lower:
+            return "edit_interaction"
+    if any(phrase in lower for phrase in ["requested samples", "product samples", "sample request"]):
         return "edit_interaction"
     if any(word in lower for word in ["remind", "follow up", "followup", "schedule", "next action"]):
         return "schedule_followup"
@@ -137,7 +142,7 @@ def detect_intent(state: AgentState) -> AgentState:
 Classify the user's message into exactly ONE of these intents:
 
 - log_interaction   : Rep describes a new meeting/visit/call with a doctor
-- edit_interaction  : Rep wants to change or update something already logged
+- edit_interaction  : Rep wants to change, update, correct, revert, or add details to something already logged
 - search_hcp        : Rep wants to see a doctor's profile, history, or contact details
 - generate_insights : Rep asks about preferences, behavioral analysis, or wants an activity report
 - schedule_followup : Rep wants to schedule/set a reminder or follow-up action
@@ -177,7 +182,7 @@ def log_node(state: AgentState) -> AgentState:
     )
     hcp_name = name_raw.strip() or "Unknown HCP"
 
-    result = extract_interaction.invoke({
+    result = log_interaction.invoke({
         "hcp_name": hcp_name,
         "raw_note": message,
         "channel": "in_person_visit",
@@ -195,7 +200,6 @@ def log_node(state: AgentState) -> AgentState:
                 "followup_date": "",
                 "followup_description": "",
             })
-            # Strip the header prefix for cleaner embedding
             next_action = "\n\n💡 " + next_action.split("\n", 1)[-1].strip()
         except Exception:
             pass
@@ -227,7 +231,13 @@ Message: {message}
         temperature=0.0,
     )
     parsed = _safe_json(extraction_raw)
-    hcp_name = parsed.get("hcp_name", "")
+    interaction_id = parsed.get("interaction_id", 0)
+    if isinstance(interaction_id, str) and interaction_id.isdigit():
+        interaction_id = int(interaction_id)
+
+    hcp_name = parsed.get("hcp_name", "") or ""
+    if hcp_name.lower().startswith("unknown"):
+        hcp_name = ""
     updates = parsed.get("updates", {})
 
     if not hcp_name:
@@ -236,19 +246,27 @@ Message: {message}
     # Fallback for name-only updates when the LLM output is incomplete.
     if not updates:
         match = re.search(
-            r"(?:change|update|rename).*name.*to\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*)",
+            r"(?:change|update|rename|wrong).*name.*to\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*)",
             message,
             re.I,
         )
         if match:
             updates = {"hcp_name": match.group(1).strip()}
+        else:
+            match = re.search(
+                r"(?:not this name|wrong name|different name|actually it(?:'s| is)|it should be)\s*([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*)",
+                message,
+                re.I,
+            )
+            if match:
+                updates = {"hcp_name": match.group(1).strip()}
 
     if not updates:
         return {"tool_result": "I couldn't identify what to change. Please specify the field and new value.", "extracted": {}}
 
     result = edit_interaction.invoke({
         "updates_json": json.dumps(updates),
-        "interaction_id": 0,
+        "interaction_id": interaction_id,
         "hcp_name": hcp_name,
     })
 

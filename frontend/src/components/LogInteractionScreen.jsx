@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import InteractionForm from "./InteractionForm";
 import ChatPanel from "./ChatPanel";
-import AgentLedger from "./AgentLedger";
-import { fetchInteractions, setSelectedInteraction } from "../features/interactions/interactionsSlice";
+import { useToast } from "../context/ToastContext";
+import { fetchInteractions, setSelectedInteraction, createInteraction, editInteraction, deleteInteraction } from "../features/interactions/interactionsSlice";
 import { clearLastExtracted } from "../features/chat/chatSlice";
 import "./LogInteractionScreen.css";
 
@@ -58,8 +58,6 @@ export default function LogInteractionScreen({ onResetClick }) {
   const { items, status, selectedInteraction } = useSelector((s) => s.interactions);
   const chat = useSelector((s) => s.chat);
 
-  const [activeMode, setActiveMode] = useState("chat");
-  const [rightTab, setRightTab] = useState("preview");
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => { dispatch(fetchInteractions()); }, [dispatch]);
@@ -67,6 +65,16 @@ export default function LogInteractionScreen({ onResetClick }) {
   useEffect(() => {
     if (chat.status === "succeeded") dispatch(fetchInteractions());
   }, [chat.status, dispatch]);
+
+  useEffect(() => {
+    if (chat.lastExtracted?.interaction_id && items.length > 0) {
+      const matched = items.find((item) => item.id === chat.lastExtracted.interaction_id);
+      if (matched) {
+        dispatch(setSelectedInteraction(matched));
+        dispatch(clearLastExtracted());
+      }
+    }
+  }, [chat.lastExtracted, items, dispatch]);
 
   useEffect(() => {
     if (items.length > 0) {
@@ -96,7 +104,6 @@ export default function LogInteractionScreen({ onResetClick }) {
       interaction_date: data.interaction_date || new Date().toISOString(),
     }));
     dispatch(clearLastExtracted());
-    setActiveMode("form");
   };
 
   const filteredItems = items.filter((item) => {
@@ -112,6 +119,74 @@ export default function LogInteractionScreen({ onResetClick }) {
 
   const si = selectedInteraction;
   const sentColor = si ? sentimentColor(si.sentiment) : "#f59e0b";
+  const { addToast } = useToast();
+
+  const handleSaveExtracted = async (data) => {
+    if (!data) {
+      addToast("No extracted interaction available to log.", "warning");
+      return;
+    }
+
+    const normalizedHcp = data.hcp_name?.trim();
+    const hasValidHcp = Boolean(normalizedHcp && normalizedHcp.toLowerCase() !== "unknown");
+    const selectedMatchesHcp = hasValidHcp && selectedInteraction
+      ? selectedInteraction.hcp_name?.trim().toLowerCase() === normalizedHcp.toLowerCase()
+      : false;
+
+    const isEditHint = chat.lastExtractedTool === "edit_interaction" || chat.lastExtractedTool === "fetch_hcp_insights";
+
+    const existingInteraction = data.interaction_id
+      ? items.find((item) => item.id === data.interaction_id)
+      : isEditHint && selectedInteraction
+        ? selectedInteraction
+        : selectedMatchesHcp
+          ? selectedInteraction
+          : !hasValidHcp && selectedInteraction
+            ? selectedInteraction
+            : null;
+
+    if (!hasValidHcp && !existingInteraction) {
+      addToast("No valid HCP name found and no previous interaction selected.", "warning");
+      return;
+    }
+
+    const commonPayload = {
+      hcp_name: hasValidHcp ? normalizedHcp : existingInteraction?.hcp_name,
+      channel: data.channel || existingInteraction?.channel || "in_person_visit",
+      interaction_date: data.interaction_date || existingInteraction?.interaction_date || new Date().toISOString(),
+      products_discussed: Array.isArray(data.products_discussed)
+        ? data.products_discussed
+        : data.product
+          ? [data.product]
+          : existingInteraction?.products_discussed || [],
+      topics_discussed: Array.isArray(data.topics_discussed)
+        ? data.topics_discussed
+        : existingInteraction?.topics_discussed || [],
+      samples_distributed: Array.isArray(data.samples_distributed)
+        ? data.samples_distributed
+        : existingInteraction?.samples_distributed || [],
+      raw_notes: data.raw_notes || data.summary || existingInteraction?.raw_notes || "",
+      follow_up_required: data.follow_up || existingInteraction?.follow_up_required || false,
+      concern: data.concern ?? existingInteraction?.concern ?? "",
+    };
+
+    try {
+      if (existingInteraction) {
+        const updated = await dispatch(editInteraction({ id: existingInteraction.id, updates: commonPayload })).unwrap();
+        dispatch(setSelectedInteraction(updated));
+        addToast("Extracted interaction updated successfully!", "success");
+      } else {
+        const created = await dispatch(createInteraction(commonPayload)).unwrap();
+        dispatch(setSelectedInteraction(created));
+        addToast("Extracted interaction logged successfully!", "success");
+      }
+
+      await dispatch(fetchInteractions());
+      dispatch(clearLastExtracted());
+    } catch (err) {
+      addToast("Failed to save extracted interaction: " + (err.message || "unknown error"), "error");
+    }
+  };
 
   return (
     <div className="medcrm-container">
@@ -164,40 +239,9 @@ export default function LogInteractionScreen({ onResetClick }) {
 
 
 
-        {/* ── Mode Toggle ── */}
-        <div className="medcrm-mode-toggle-bar">
-          <div className="mode-toggle-tabs">
-            <button
-              type="button"
-              className={`mode-tab-btn ${activeMode === "form" ? "is-active" : ""}`}
-              onClick={() => setActiveMode("form")}
-            >
-              <svg viewBox="0 0 16 16" fill="none" className="mode-icon">
-                <rect x="2" y="2" width="12" height="2" rx="1" fill="currentColor"/>
-                <rect x="2" y="7" width="8" height="2" rx="1" fill="currentColor"/>
-                <rect x="2" y="12" width="10" height="2" rx="1" fill="currentColor"/>
-              </svg>
-              Form Mode
-            </button>
-            <button
-              type="button"
-              className={`mode-tab-btn ${activeMode === "chat" ? "is-active" : ""}`}
-              onClick={() => setActiveMode("chat")}
-            >
-              <svg viewBox="0 0 16 16" fill="none" className="mode-icon">
-                <path d="M2 3h12a1 1 0 011 1v6a1 1 0 01-1 1H5l-3 3V4a1 1 0 011-1z" stroke="currentColor" strokeWidth="1.4"/>
-              </svg>
-              AI Chat Mode
-            </button>
-          </div>
-          <span className="mode-toggle-hint">
-            {activeMode === "chat" ? "💡 Describe your visit naturally — AI handles the rest" : "📝 Fill in structured fields manually"}
-          </span>
-        </div>
-
         {/* ── Workspace Grid ── */}
         <div className="medcrm-workspace">
-          {activeMode === "form" && (
+          <div className="workspace-row workspace-row--top">
             <div className="workspace-col col-form">
               <div className="col-header">
                 <h3>Interaction Details</h3>
@@ -207,9 +251,7 @@ export default function LogInteractionScreen({ onResetClick }) {
                 <InteractionForm onSaved={() => dispatch(fetchInteractions())} />
               </div>
             </div>
-          )}
 
-          {activeMode === "chat" && (
             <div className="workspace-col col-chat">
               <div className="col-header col-header--chat">
                 <div className="col-header-title-wrapper">
@@ -222,235 +264,110 @@ export default function LogInteractionScreen({ onResetClick }) {
                 <ChatPanel />
               </div>
             </div>
-          )}
+          </div>
 
-          {/* Right Panel */}
-          <div className="workspace-col col-preview">
-            <div className="col-header col-header--tabs">
-              <button
-                type="button"
-                className={`right-tab-btn ${rightTab === "preview" ? "is-active" : ""}`}
-                onClick={() => setRightTab("preview")}
-              >
-                <svg className="tab-header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{ width: 15, height: 15, marginRight: 6 }}>
-                  <rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 8h8M21 16h1M2 16h1"/>
-                </svg>
-                Extracted Data
-              </button>
-              <button
-                type="button"
-                className={`right-tab-btn ${rightTab === "logs" ? "is-active" : ""}`}
-                onClick={() => setRightTab("logs")}
-              >
-                📂 Recent Logs ({items.length})
-              </button>
+          <div className="workspace-row workspace-row--bottom">
+            <div className="workspace-col col-recorded">
+              <div className="col-header">
+                <h3>Recorded Interaction</h3>
+              </div>
+              <div className="col-scroll">
+                {selectedInteraction ? (
+                  <div className="recorded-interaction-card">
+                    <div className="recorded-interaction-row">
+                      <span>HCP Name</span>
+                      <strong>{selectedInteraction.hcp_name || "Unknown"}</strong>
+                    </div>
+                    <div className="recorded-interaction-row">
+                      <span>Type</span>
+                      <strong>{channelLabel(selectedInteraction.channel)}</strong>
+                    </div>
+                    <div className="recorded-interaction-row">
+                      <span>Sentiment</span>
+                      <strong>{selectedInteraction.sentiment || "Neutral"}</strong>
+                    </div>
+                    <div className="recorded-interaction-row recorded-interaction-row--full">
+                      <span>Notes</span>
+                      <p>{selectedInteraction.summary || selectedInteraction.raw_notes || "No notes available."}</p>
+                    </div>
+                    <div className="recorded-interaction-actions">
+                      <button
+                        type="button"
+                        className="btn btn--secondary"
+                        onClick={() => setActiveLog(selectedInteraction)}
+                      >
+                        View full record
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="recorded-interaction-empty">
+                    <p>No recorded interaction selected yet.</p>
+                    <p>Start chatting with AI to log an interaction and it will appear here.</p>
+                  </div>
+                )}
+              </div>
             </div>
-            
-            <div className="col-scroll col-scroll--preview">
-              {rightTab === "preview" ? (
-                <>
-                  <ExtractedDataPreview
-                    interaction={chat.lastExtracted || si || items[0]}
-                    onEditClick={() => handlePushToForm(chat.lastExtracted || si || items[0])}
-                  />
-                  <div className="preview-ledger-wrapper">
-                    <AgentLedger />
-                  </div>
-                </>
-              ) : (
-                <div className="recent-logs-tab-content">
-                  <div className="tab-logs-list">
-                    {status === "loading" && items.length === 0 && (
-                      <div className="logs-loading">
-                        <div className="loading-shimmer" />
-                        <div className="loading-shimmer" />
-                        <div className="loading-shimmer" />
-                      </div>
-                    )}
-                    {status === "succeeded" && filteredItems.length === 0 && (
-                      <div className="logs-empty-state">
-                        <p className="logs-empty-icon">📭</p>
-                        <p className="logs-empty-text">No interactions yet. Start a chat to log your first one.</p>
-                      </div>
-                    )}
-                    {filteredItems.map((interaction) => {
-                      const isSelected = si?.id === interaction.id;
-                      const dateObj = new Date(interaction.interaction_date);
-                      const dateStr = isNaN(dateObj.getTime()) ? ""
-                        : dateObj.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-                      const sc = sentimentColor(interaction.sentiment);
 
-                      return (
-                        <div
-                          key={interaction.id}
-                          className={`tab-log-card ${isSelected ? "is-selected" : ""}`}
-                          onClick={() => { dispatch(setSelectedInteraction(interaction)); dispatch(clearLastExtracted()); }}
-                        >
-                          <div className="tab-log-card-header">
-                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                              <HcpAvatar name={interaction.hcp_name} size={28} />
-                              <span className="tab-log-hcp">{interaction.hcp_name}</span>
-                            </div>
-                            <span className="tab-log-date">{dateStr}</span>
+            <div className="workspace-col col-logs">
+              <div className="col-header">
+                <h3>Recent Logs</h3>
+              </div>
+              <div className="col-scroll">
+                <div className="tab-logs-list">
+                  {status === "loading" && items.length === 0 && (
+                    <div className="logs-loading">
+                      <div className="loading-shimmer" />
+                      <div className="loading-shimmer" />
+                      <div className="loading-shimmer" />
+                    </div>
+                  )}
+                  {status === "succeeded" && filteredItems.length === 0 && (
+                    <div className="logs-empty-state">
+                      <p className="logs-empty-icon">📭</p>
+                      <p className="logs-empty-text">No interactions yet. Start a chat to log your first one.</p>
+                    </div>
+                  )}
+                  {filteredItems.map((interaction) => {
+                    const isSelected = si?.id === interaction.id;
+                    const dateObj = new Date(interaction.interaction_date);
+                    const dateStr = isNaN(dateObj.getTime()) ? ""
+                      : dateObj.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+                    const sc = sentimentColor(interaction.sentiment);
+
+                    return (
+                      <div
+                        key={interaction.id}
+                        className={`tab-log-card ${isSelected ? "is-selected" : ""}`}
+                        onClick={() => {
+                          dispatch(setSelectedInteraction(interaction));
+                          dispatch(clearLastExtracted());
+                          setActiveLog(interaction);
+                        }}
+                      >
+                        <div className="tab-log-card-header">
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <HcpAvatar name={interaction.hcp_name} size={28} />
+                            <span className="tab-log-hcp">{interaction.hcp_name}</span>
                           </div>
-                          <p className="tab-log-snippet">{interaction.summary || interaction.raw_notes || ""}</p>
-                          <div className="tab-log-footer">
-                            <span className="tab-sentiment-dot" style={{ background: sc, color: sc }}>●</span>
-                            <span className="tab-sentiment-label" style={{ color: sc }}>{interaction.sentiment || "Neutral"}</span>
-                            {interaction.follow_up_required && <span className="tab-flag-pill tab-flag-pill--followup">⏰ Follow-up</span>}
-                          </div>
+                          <span className="tab-log-date">{dateStr}</span>
                         </div>
-                      );
-                    })}
-                  </div>
+                        <p className="tab-log-snippet">{interaction.summary || interaction.raw_notes || ""}</p>
+                        <div className="tab-log-footer">
+                          <span className="tab-sentiment-dot" style={{ background: sc, color: sc }}>●</span>
+                          <span className="tab-sentiment-label" style={{ color: sc }}>{interaction.sentiment || "Neutral"}</span>
+                          {interaction.follow_up_required && <span className="tab-flag-pill tab-flag-pill--followup">⏰ Follow-up</span>}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
+              </div>
             </div>
           </div>
         </div>
-
-        {/* ── Footer ── */}
-        <footer className="medcrm-footer">
-          <div className="footer-status">
-            {status === "loading" && <span className="footer-loading">Syncing…</span>}
-            {status === "succeeded" && items.length > 0 && (
-              <span className="footer-count">{items.length} interaction{items.length !== 1 ? "s" : ""} logged</span>
-            )}
-          </div>
-          <button
-            type="button"
-            className="btn-footer btn-footer--primary"
-            onClick={() => { dispatch(setSelectedInteraction(null)); dispatch(clearLastExtracted()); setActiveMode("form"); }}
-          >
-            ＋ Log New Interaction
-          </button>
-        </footer>
       </main>
     </div>
   );
 }
 
-// ── Extracted Data Preview ──
-function ExtractedDataPreview({ interaction, onEditClick }) {
-  if (!interaction) {
-    return (
-      <div className="preview-empty-state">
-        <div className="preview-empty-icon">🤖</div>
-        <p>Chat with the AI to log an interaction — extracted data will appear here in real time.</p>
-      </div>
-    );
-  }
-
-  const products = interaction.products_discussed || [];
-  const dateObj = new Date(interaction.interaction_date);
-  const formattedDate = isNaN(dateObj.getTime()) ? "—"
-    : dateObj.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-  const formattedTime = isNaN(dateObj.getTime()) ? "" : dateObj.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-
-  const sc = sentimentColor(interaction.sentiment);
-
-  const specialty = interaction.hcp?.specialty || "Cardiologist";
-  const institution = interaction.hcp?.institution || "Apollo Hospital";
-
-  return (
-    <div className="preview-table-container">
-      <table className="preview-data-table">
-        <tbody>
-          <tr>
-            <td>
-              <div className="preview-row-label">
-                <svg className="preview-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                HCP Name
-              </div>
-            </td>
-            <td><strong>{interaction.hcp_name || "—"}</strong></td>
-          </tr>
-          <tr>
-            <td>
-              <div className="preview-row-label">
-                <svg className="preview-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
-                Specialty
-              </div>
-            </td>
-            <td>{specialty}</td>
-          </tr>
-          <tr>
-            <td>
-              <div className="preview-row-label">
-                <svg className="preview-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="9" y1="22" x2="9" y2="16"/><line x1="15" y1="22" x2="15" y2="16"/><line x1="9" y1="16" x2="15" y2="16"/><path d="M8 6h2v2H8V6zm4 0h2v2h-2V6zm-4 4h2v2H8v-2zm4 0h2v2h-2v-2z"/></svg>
-                Institution
-              </div>
-            </td>
-            <td>{institution}</td>
-          </tr>
-          <tr>
-            <td>
-              <div className="preview-row-label">
-                <svg className="preview-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-                Product Discussed
-              </div>
-            </td>
-            <td>
-              <div className="preview-tag-grid">
-                {products.map((p, i) => <span key={i} className="preview-tag">{p}</span>)}
-                {products.length === 0 && <span className="preview-tag-empty">None recorded</span>}
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <div className="preview-row-label">
-                <svg className="preview-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
-                Sentiment
-              </div>
-            </td>
-            <td>
-              <span className="preview-sentiment-pill-dot" style={{ background: sc }} />
-              <span className="preview-sentiment-pill-text" style={{ color: sc }}>
-                {sc === "#10b981" ? "Positive" : sc === "#ef4444" ? "Concerned" : "Neutral"}
-                {interaction.sentiment && ` · ${interaction.sentiment}`}
-              </span>
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <div className="preview-row-label">
-                <svg className="preview-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                Key Takeaway
-              </div>
-            </td>
-            <td>{interaction.summary || interaction.raw_notes || "—"}</td>
-          </tr>
-          <tr>
-            <td>
-              <div className="preview-row-label">
-                <svg className="preview-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                Date & Time
-              </div>
-            </td>
-            <td>
-              {formattedDate} {formattedTime && `• ${formattedTime}`}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      {/* Sparkle AI Summary card at the bottom */}
-      <div className="preview-summary-card">
-        <div className="summary-card-header">
-          <svg className="sparkle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 14, height: 14 }}>
-            <path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m0-12.728l.707.707m11.314 11.314l.707-.707M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z" fill="currentColor"/>
-          </svg>
-          <h4>AI Summary</h4>
-        </div>
-        <p>
-          {interaction.summary || interaction.raw_notes || "AI Summary will appear here after analyzing the visit conversation notes."}
-        </p>
-      </div>
-
-      <button type="button" className="btn-push-form" onClick={onEditClick}>
-        🔄 Push to Form
-      </button>
-    </div>
-  );
-}

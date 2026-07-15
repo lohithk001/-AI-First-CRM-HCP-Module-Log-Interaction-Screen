@@ -107,6 +107,14 @@ def _latest_interaction(db, hcp_id: int) -> Optional[Interaction]:
     )
 
 
+def _latest_interaction_any(db) -> Optional[Interaction]:
+    return (
+        db.query(Interaction)
+        .order_by(Interaction.interaction_date.desc())
+        .first()
+    )
+
+
 # ---------------------------------------------------------------------------
 # TOOL 1 — Log Interaction
 # ---------------------------------------------------------------------------
@@ -167,7 +175,12 @@ def log_interaction(hcp_name: str, raw_note: str, channel: str = "in_person_visi
         result = {
             "interaction_id": interaction.id,
             "hcp_name": hcp.name,
-            "product": product,
+            "channel": interaction.channel.value if hasattr(interaction.channel, "value") else str(interaction.channel),
+            "interaction_date": interaction.interaction_date.isoformat(),
+            "raw_notes": interaction.raw_notes,
+            "products_discussed": interaction.products_discussed,
+            "topics_discussed": interaction.topics_discussed,
+            "samples_distributed": interaction.samples_distributed,
             "sentiment": interaction.sentiment,
             "concern": interaction.concern,
             "follow_up": interaction.follow_up_required,
@@ -248,10 +261,14 @@ def edit_interaction(
 
         if interaction_id and interaction_id > 0:
             interaction = db.query(Interaction).filter(Interaction.id == interaction_id).first()
-        elif hcp_name:
+        elif hcp_name and not hcp_name.strip().lower().startswith("unknown"):
             hcp = _find_hcp_fuzzy(db, hcp_name)
             if hcp:
                 interaction = _latest_interaction(db, hcp.id)
+            else:
+                interaction = _latest_interaction_any(db)
+        else:
+            interaction = _latest_interaction_any(db)
 
         if not interaction:
             return (

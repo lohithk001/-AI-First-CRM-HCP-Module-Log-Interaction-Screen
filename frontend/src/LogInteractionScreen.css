@@ -1,0 +1,399 @@
+.lis {
+  --lis-accent: #185fa5;
+  --lis-accent-bg: #e6f1fb;
+  --lis-success: #0f6e56;
+  --lis-success-bg: #e1f5ee;
+  --lis-border: #e2e4e8;
+  --lis-text: #17242e;
+  --lis-text-muted: #6b7480;
+  --lis-surface: #ffffff;
+  --lis-bg: #f5f6f8;
+
+  font-family: "Inter", system-ui, sans-serif;
+  background: var(--lis-bg);
+  color: var(--lis-text);
+  padding: 20px 28px 32px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.lis__header {
+  display: flex;
+  align-items: center;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--lis-border);
+  margin-bottom: 20px;
+}
+
+.lis__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lis__mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--lis-accent);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.lis__title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lis__title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.lis__ai-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--lis-accent-bg);
+  color: var(--lis-accent);
+}
+
+.lis__subtitle {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--lis-text-muted);
+}
+
+.lis__grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.lis__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* --- Form --- */
+
+.lis-form {
+  background: var(--lis-surface);
+  border: 1px solid var(--lis-border);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.lis-form__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.lis-form__title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.lis-form__hint {
+  font-size: 11px;
+  color: var(--lis-success);
+  background: var(--lis-success-bg);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.lis-form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+  margin-bottom: 14px;
+}
+
+.field__label {
+  font-weight: 600;
+  color: var(--lis-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.field__ai-mark {
+  color: var(--lis-success);
+  font-size: 11px;
+}
+
+.field__input {
+  border: 1px solid var(--lis-border);
+  border-radius: 6px;
+  padding: 9px 10px;
+  font-size: 13.5px;
+  font-family: inherit;
+  color: var(--lis-text);
+  background: var(--lis-surface);
+}
+
+.field__input:focus {
+  outline: none;
+  border-color: var(--lis-accent);
+}
+
+/* the key visual cue: fields the agent just filled get a green ring */
+.field__input--ai {
+  border-color: var(--lis-success);
+  background: var(--lis-success-bg);
+}
+
+textarea.field__input {
+  resize: vertical;
+}
+
+.lis-form__sentiment {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.lis-form__sentiment-opt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lis-form__error {
+  color: #a32d2d;
+  font-size: 12.5px;
+  margin: 4px 0 0;
+}
+
+.lis-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.btn {
+  border: none;
+  border-radius: 6px;
+  padding: 9px 18px;
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.btn--primary {
+  background: var(--lis-accent);
+  color: #fff;
+}
+
+.btn--primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* --- Chat --- */
+
+.chat {
+  background: var(--lis-surface);
+  border: 1px solid var(--lis-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  height: 320px;
+}
+
+.chat__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.chat__title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.chat__status {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lis-success);
+  background: var(--lis-success-bg);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.chat__scroll {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chat__intro {
+  font-size: 12.5px;
+  color: var(--lis-text-muted);
+  line-height: 1.6;
+}
+
+.chat__bubble {
+  max-width: 85%;
+  padding: 8px 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.chat__bubble--user {
+  align-self: flex-end;
+  background: var(--lis-accent-bg);
+  color: var(--lis-text);
+}
+
+.chat__bubble--assistant {
+  align-self: flex-start;
+  background: var(--lis-success-bg);
+  color: var(--lis-success);
+}
+
+.chat__bubble--typing {
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.chat__composer {
+  display: flex;
+  gap: 8px;
+}
+
+.chat__composer input {
+  flex: 1;
+  border: 1px solid var(--lis-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.chat__composer input:focus {
+  outline: none;
+  border-color: var(--lis-accent);
+}
+
+/* --- Recent logs --- */
+
+.recent-logs {
+  background: var(--lis-surface);
+  border: 1px solid var(--lis-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+
+.recent-logs__title {
+  font-size: 14px;
+  font-weight: 700;
+  display: block;
+  margin-bottom: 10px;
+}
+
+.recent-logs__empty {
+  font-size: 12.5px;
+  color: var(--lis-text-muted);
+}
+
+.recent-logs__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--lis-border);
+}
+
+.recent-logs__row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.recent-logs__avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--lis-accent-bg);
+  color: var(--lis-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.recent-logs__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.recent-logs__line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recent-logs__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.recent-logs__date {
+  font-size: 11px;
+  color: var(--lis-text-muted);
+  flex-shrink: 0;
+}
+
+.recent-logs__summary {
+  font-size: 12px;
+  color: var(--lis-text-muted);
+  margin: 2px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent-logs__sentiment {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+  .lis__grid {
+    grid-template-columns: 1fr;
+  }
+}
