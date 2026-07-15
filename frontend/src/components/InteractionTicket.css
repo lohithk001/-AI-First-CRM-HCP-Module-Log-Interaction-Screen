@@ -1,0 +1,90 @@
+.ticket {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 20px 16px 14px;
+  margin-top: 10px;
+  box-shadow: var(--shadow-card);
+}
+
+.ticket__perforation {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background-image: radial-gradient(circle, var(--bg) 3.5px, transparent 4px);
+  background-size: 14px 10px;
+  background-repeat: repeat-x;
+  background-position: top center;
+}
+
+.ticket__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ticket__row--head {
+  margin-bottom: 8px;
+}
+
+.ticket__id {
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.ticket__date {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.ticket__channel {
+  margin-left: auto;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--info);
+  background: var(--info-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.ticket__summary {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.ticket__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.chip {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  color: var(--ink-muted);
+}
+
+.chip--product {
+  border-color: var(--primary-soft);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.chip--topic {
+  background: var(--surface-sunken);
+}
+
+.ticket__row--foot {
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+}

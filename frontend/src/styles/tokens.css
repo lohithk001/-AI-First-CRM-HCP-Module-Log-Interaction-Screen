@@ -1,0 +1,57 @@
+/*
+  Design language: "the digital call report."
+  Updated with modern, premium aesthetics featuring clean glassmorphism,
+  vibrant HSL-tailored gradients, subtle micro-interactions, and refined typography.
+*/
+
+:root {
+  /* Modern Soft Lavender/Indigo Palette */
+  --bg: #f3f3fa;
+  --bg-gradient: linear-gradient(180deg, #f8f8fd 0%, #e8e8f5 100%);
+  --surface: #ffffff;
+  --surface-sunken: #f5f5fc;
+  --ink: #1e1b4b; /* Deep Indigo */
+  --ink-muted: #4f46e5; /* Indigo */
+  --ink-faint: #9ea5d9; /* Muted Lavender */
+  --line: #e8e8f6; /* Very Soft Lavender Border */
+  --line-strong: #d9d9f0; /* Stronger Lavender Border */
+
+  /* Primary Tech Accent (Vibrant Violet/Indigo from reference image) */
+  --primary: #4f46e5;
+  --primary-strong: #4338ca;
+  --primary-soft: #eef2ff;
+  --primary-gradient: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  --primary-glow: rgba(99, 102, 241, 0.15);
+
+  /* Secondary Accents */
+  --accent-purple: #8b5cf6;
+  --accent-gradient: linear-gradient(135deg, #8b5cf6 0%, #d946ef 100%);
+
+  /* Status Colors */
+  --amber: #d97706;
+  --amber-soft: #fef3c7;
+  
+  --danger: #ef4444;
+  --danger-soft: #fee2e2;
+  --danger-gradient: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+
+  --info: #0ea5e9;
+  --info-soft: #e0f2fe;
+
+  --success: #10b981;
+  --success-soft: #ecfdf5;
+  --success-gradient: linear-gradient(135deg, #34d399 0%, #059669 100%);
+
+  /* Type */
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", monospace;
+
+  /* Shape / Motion / Shadows */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 18px;
+  --shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.04), 0 2px 8px -1px rgba(15, 23, 42, 0.02);
+  --shadow-hover: 0 20px 25px -5px rgba(15, 23, 42, 0.08), 0 10px 10px -6px rgba(15, 23, 42, 0.04);
+  --shadow-input: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+}

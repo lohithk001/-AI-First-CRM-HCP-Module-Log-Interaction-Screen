@@ -1,0 +1,25 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+}
+
+.badge--clear {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.badge--flag {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.badge--amber {
+  background: var(--amber-soft);
+  color: var(--amber);
+}

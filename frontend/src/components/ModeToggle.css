@@ -1,0 +1,24 @@
+.mode-toggle {
+  display: inline-flex;
+  padding: 4px;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-md);
+  gap: 4px;
+}
+
+.mode-toggle__btn {
+  border: none;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.mode-toggle__btn.is-active {
+  background: var(--surface);
+  color: var(--primary-strong);
+  box-shadow: var(--shadow-card);
+}

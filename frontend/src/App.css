@@ -1,0 +1,37 @@
+/* Fullscreen Desktop Shell */
+.app-shell-fullscreen {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg-gradient);
+  font-family: var(--font-body);
+  color: var(--ink);
+}
+
+.btn-reset-db {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+}
+
+.btn-reset-db:hover {
+  background: var(--danger);
+  color: white;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
+  transform: translateY(-1px);
+}
+
+.btn-reset-db:active {
+  transform: translateY(0);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
