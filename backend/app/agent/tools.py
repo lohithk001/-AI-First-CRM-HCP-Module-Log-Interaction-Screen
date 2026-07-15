@@ -67,6 +67,26 @@ def _get_or_create_hcp(db, hcp_name: str) -> HCP:
     return hcp
 
 
+def _normalize_update_value(key: str, value):
+    if isinstance(value, str):
+        normalized = value.strip()
+        if not normalized or normalized.lower() in {"null", "none", "nil"}:
+            return None
+        if normalized.lower() in {"true", "false"}:
+            return normalized.lower() == "true"
+        if key in {"topics_discussed", "products_discussed", "samples_distributed"}:
+            try:
+                parsed = json.loads(normalized)
+                if isinstance(parsed, (list, dict)):
+                    return parsed
+            except Exception:
+                pass
+    if key == "follow_up_required":
+        if isinstance(value, int):
+            return bool(value)
+    return value
+
+
 def _find_hcp_fuzzy(db, hcp_name: str) -> Optional[HCP]:
     """Try exact match first, then partial match in normalized HCP names."""
     name = hcp_name.strip()
@@ -289,11 +309,14 @@ def edit_interaction(
         changed = []
         for key, value in updates.items():
             if key in allowed_fields:
+                normalized_value = _normalize_update_value(key, value)
                 if key == "hcp_name":
-                    hcp = _get_or_create_hcp(db, value)
+                    hcp = _get_or_create_hcp(db, normalized_value or "")
                     interaction.hcp_id = hcp.id
+                elif normalized_value is None and key in {"concern", "summary", "raw_notes", "channel"}:
+                    setattr(interaction, key, None)
                 else:
-                    setattr(interaction, key, value)
+                    setattr(interaction, key, normalized_value)
                 changed.append(key)
 
         # Re-summarise if notes changed
